@@ -184,18 +184,16 @@ const parseBalanceNumber = (value) => {
   if (value === null || value === undefined || value === '') return 0;
   if (typeof value === 'number') return Number.isFinite(value) ? value : 0;
   const str = String(value).trim();
-  // Jika format desimal standar dari database seperti "50000.00" atau "-1500.5"
   if (/^-?\d+(\.\d+)?$/.test(str)) {
     const parsed = Number(str);
     return Number.isFinite(parsed) ? parsed : 0;
   }
-  // Jika format id-ID seperti "50.000" atau "Rp 50.000"
   const cleaned = str.replace(/\./g, '').replace(',', '.').replace(/[^\d.-]/g, '');
   const parsed = Number(cleaned);
   return Number.isFinite(parsed) ? parsed : 0;
 };
 
-// Mengambil nilai integer murni dari input Rupiah (misal "50.000" -> 50000)
+// Ambil angka murni dari input (mendukung "50.000", "50000", "80000", dsb.)
 const parseRawNumber = (val) => {
   if (val === null || val === undefined || val === '') return 0;
   if (typeof val === 'number') {
@@ -203,23 +201,29 @@ const parseRawNumber = (val) => {
   }
   const str = String(val).trim();
   if (!str) return 0;
-  // Jika string angka desimal dari DB seperti "50000.00"
   if (/^\d+\.\d+$/.test(str)) {
     return Math.trunc(Number(str)) || 0;
   }
-  // Hapus semua karakter non-digit (termasuk titik ribuan . dan spasi)
   const digitsOnly = str.replace(/\D/g, '');
   if (!digitsOnly) return 0;
   const parsed = Number(digitsOnly);
   return Number.isFinite(parsed) ? parsed : 0;
 };
 
-// Format angka ke ribuan gaya Indonesia (contoh: 50000 -> "50.000", "50000" -> "50.000")
+// Format ribuan gaya Indonesia (50000 -> "50.000")
 const formatThousand = (val) => {
   if (val === '' || val === null || val === undefined) return '';
+  const digits = String(val).replace(/\D/g, '');
+  if (typeof val === 'string' && !digits && val.trim() !== '') return '';
   const num = parseRawNumber(val);
-  if (num === 0 && String(val).replace(/\D/g, '') === '') return '';
+  if (num === 0 && !digits) return '';
   return num.toLocaleString('id-ID');
+};
+
+// Sanitasi saat mengetik agar semua digit masuk mulus
+const sanitizeTypingDigits = (val) => {
+  if (val === '' || val === null || val === undefined) return '';
+  return String(val).replace(/\D/g, '');
 };
 
 const getWalletFullLabel = (wallet) => `${wallet?.display_name || ''} ${wallet?.name || ''}`.trim();
@@ -379,7 +383,6 @@ function App() {
     return null;
   };
 
-  // Nominal terkumpul otomatis ngikut saldo rekening masing-masing setelah setiap perubahan transaksi/saldo
   const getEffectiveGoalSaved = (goal) => {
     if (isAyoNikahGoal(goal)) {
       return beeBluWallet ? Math.max(0, parseBalanceNumber(beeBluWallet.balance)) : 0;
@@ -855,7 +858,6 @@ function App() {
     return { ...summary, net: summary.totalIncome - summary.totalExpense };
   }, [dashboardTransactions]);
 
-  // Pengeluaran dalam siklus gajian aktif (tgl 25 dipercepat jika Sabtu/Minggu/libur)
   const activeCycleTransactions = useMemo(
     () =>
       sortedTransactions.filter((tx) => {
@@ -1201,8 +1203,10 @@ function App() {
                   <input
                     type="text"
                     inputMode="numeric"
+                    autoComplete="off"
                     value={newBalanceInput}
-                    onChange={(e) => setNewBalanceInput(formatThousand(e.target.value))}
+                    onChange={(e) => setNewBalanceInput(sanitizeTypingDigits(e.target.value))}
+                    onBlur={(e) => setNewBalanceInput(formatThousand(e.target.value))}
                     style={{
                       ...styles.amountInput,
                       backgroundColor: theme.inputBg,
@@ -1573,9 +1577,11 @@ function App() {
               aria-label="Batas anggaran rupiah"
               type="text"
               inputMode="numeric"
+              autoComplete="off"
               placeholder="Batas Rp"
               value={budgetInput}
-              onChange={(e) => setBudgetInput(formatThousand(e.target.value))}
+              onChange={(e) => setBudgetInput(sanitizeTypingDigits(e.target.value))}
+              onBlur={(e) => setBudgetInput(formatThousand(e.target.value))}
               style={{
                 ...styles.minimalInput,
                 padding: '9px',
@@ -1706,7 +1712,7 @@ function App() {
         </section>
       )}
 
-      {/* TAB 3: WISHLIST SECTION (TERKUMPUL DARI TABUNGAN BLU BCA MASING-MASING) */}
+      {/* TAB 3: WISHLIST SECTION */}
       {activeTab === 'wishlist' && (
         <section style={styles.wishlistSection}>
           <div style={styles.wishlistHeaderRow}>
@@ -2307,9 +2313,11 @@ function App() {
                   <input
                     type="text"
                     inputMode="numeric"
+                    autoComplete="off"
                     placeholder="0"
                     value={amount}
-                    onChange={(e) => setAmount(formatThousand(e.target.value))}
+                    onChange={(e) => setAmount(sanitizeTypingDigits(e.target.value))}
+                    onBlur={(e) => setAmount(formatThousand(e.target.value))}
                     style={{
                       ...styles.amountInput,
                       backgroundColor: theme.inputBg,
@@ -2583,9 +2591,11 @@ function App() {
                 <input
                   type="text"
                   inputMode="numeric"
+                  autoComplete="off"
                   placeholder="0"
                   value={wishlistTargetAmount}
-                  onChange={(e) => setWishlistTargetAmount(formatThousand(e.target.value))}
+                  onChange={(e) => setWishlistTargetAmount(sanitizeTypingDigits(e.target.value))}
+                  onBlur={(e) => setWishlistTargetAmount(formatThousand(e.target.value))}
                   style={{
                     ...styles.minimalInput,
                     backgroundColor: theme.inputBg,
@@ -2602,9 +2612,11 @@ function App() {
                 <input
                   type="text"
                   inputMode="numeric"
+                  autoComplete="off"
                   placeholder="0"
                   value={wishlistCurrentSaved}
-                  onChange={(e) => setWishlistCurrentSaved(formatThousand(e.target.value))}
+                  onChange={(e) => setWishlistCurrentSaved(sanitizeTypingDigits(e.target.value))}
+                  onBlur={(e) => setWishlistCurrentSaved(formatThousand(e.target.value))}
                   style={{
                     ...styles.minimalInput,
                     backgroundColor: theme.inputBg,

@@ -214,16 +214,41 @@ const parseRawNumber = (val) => {
 const formatThousand = (val) => {
   if (val === '' || val === null || val === undefined) return '';
   const digits = String(val).replace(/\D/g, '');
-  if (typeof val === 'string' && !digits && val.trim() !== '') return '';
-  const num = parseRawNumber(val);
-  if (num === 0 && !digits) return '';
+  if (!digits) return '';
+  const num = Number(digits);
+  if (!Number.isFinite(num)) return '';
   return num.toLocaleString('id-ID');
 };
 
-// Sanitasi saat mengetik agar semua digit masuk mulus
-const sanitizeTypingDigits = (val) => {
-  if (val === '' || val === null || val === undefined) return '';
-  return String(val).replace(/\D/g, '');
+// Handler input uang dengan thousand separator + penjaga posisi kursor
+const handleFormattedAmountChange = (e, setter) => {
+  const inputEl = e.target;
+  const rawValue = inputEl.value;
+  const cursorPos = inputEl.selectionStart ?? rawValue.length;
+
+  const digitsBeforeCursor = rawValue.slice(0, cursorPos).replace(/\D/g, '').length;
+  const formatted = formatThousand(rawValue);
+  setter(formatted);
+
+  window.requestAnimationFrame(() => {
+    if (!inputEl || document.activeElement !== inputEl) return;
+    if (digitsBeforeCursor === 0) {
+      inputEl.setSelectionRange(formatted.length, formatted.length);
+      return;
+    }
+    let seenDigits = 0;
+    let nextPos = formatted.length;
+    for (let i = 0; i < formatted.length; i += 1) {
+      if (/\d/.test(formatted[i])) {
+        seenDigits += 1;
+        if (seenDigits === digitsBeforeCursor) {
+          nextPos = i + 1;
+          break;
+        }
+      }
+    }
+    inputEl.setSelectionRange(nextPos, nextPos);
+  });
 };
 
 const getWalletFullLabel = (wallet) => `${wallet?.display_name || ''} ${wallet?.name || ''}`.trim();
@@ -1205,8 +1230,7 @@ function App() {
                     inputMode="numeric"
                     autoComplete="off"
                     value={newBalanceInput}
-                    onChange={(e) => setNewBalanceInput(sanitizeTypingDigits(e.target.value))}
-                    onBlur={(e) => setNewBalanceInput(formatThousand(e.target.value))}
+                    onChange={(e) => handleFormattedAmountChange(e, setNewBalanceInput)}
                     style={{
                       ...styles.amountInput,
                       backgroundColor: theme.inputBg,
@@ -1580,8 +1604,7 @@ function App() {
               autoComplete="off"
               placeholder="Batas Rp"
               value={budgetInput}
-              onChange={(e) => setBudgetInput(sanitizeTypingDigits(e.target.value))}
-              onBlur={(e) => setBudgetInput(formatThousand(e.target.value))}
+              onChange={(e) => handleFormattedAmountChange(e, setBudgetInput)}
               style={{
                 ...styles.minimalInput,
                 padding: '9px',
@@ -2316,8 +2339,7 @@ function App() {
                     autoComplete="off"
                     placeholder="0"
                     value={amount}
-                    onChange={(e) => setAmount(sanitizeTypingDigits(e.target.value))}
-                    onBlur={(e) => setAmount(formatThousand(e.target.value))}
+                    onChange={(e) => handleFormattedAmountChange(e, setAmount)}
                     style={{
                       ...styles.amountInput,
                       backgroundColor: theme.inputBg,
@@ -2594,8 +2616,7 @@ function App() {
                   autoComplete="off"
                   placeholder="0"
                   value={wishlistTargetAmount}
-                  onChange={(e) => setWishlistTargetAmount(sanitizeTypingDigits(e.target.value))}
-                  onBlur={(e) => setWishlistTargetAmount(formatThousand(e.target.value))}
+                  onChange={(e) => handleFormattedAmountChange(e, setWishlistTargetAmount)}
                   style={{
                     ...styles.minimalInput,
                     backgroundColor: theme.inputBg,
@@ -2615,8 +2636,7 @@ function App() {
                   autoComplete="off"
                   placeholder="0"
                   value={wishlistCurrentSaved}
-                  onChange={(e) => setWishlistCurrentSaved(sanitizeTypingDigits(e.target.value))}
-                  onBlur={(e) => setWishlistCurrentSaved(formatThousand(e.target.value))}
+                  onChange={(e) => handleFormattedAmountChange(e, setWishlistCurrentSaved)}
                   style={{
                     ...styles.minimalInput,
                     backgroundColor: theme.inputBg,

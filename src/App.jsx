@@ -193,18 +193,13 @@ const parseBalanceNumber = (value) => {
   return Number.isFinite(parsed) ? parsed : 0;
 };
 
-// Ambil angka murni dari input (mendukung "50.000", "50000", "80000", dsb.)
+// Ambil angka murni dari input (mendukung "43.000", "43000", dsb.)
 const parseRawNumber = (val) => {
   if (val === null || val === undefined || val === '') return 0;
   if (typeof val === 'number') {
     return Number.isFinite(val) ? Math.trunc(val) : 0;
   }
-  const str = String(val).trim();
-  if (!str) return 0;
-  if (/^\d+\.\d+$/.test(str)) {
-    return Math.trunc(Number(str)) || 0;
-  }
-  const digitsOnly = str.replace(/\D/g, '');
+  const digitsOnly = String(val).replace(/\D/g, '');
   if (!digitsOnly) return 0;
   const parsed = Number(digitsOnly);
   return Number.isFinite(parsed) ? parsed : 0;
